@@ -1,0 +1,2 @@
+// Developers may set their team in Xcode or in this local override.
+#include? "LocalSigning.xcconfig"

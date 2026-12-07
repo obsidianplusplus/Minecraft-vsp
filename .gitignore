@@ -1,0 +1,10 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+RuntimePacks/
+/Vendor/GameHost.xcframework/
+/Config/LocalSigning.xcconfig
+*.mobileprovision
+*.p12
+*.xcarchive/
+*.ipa

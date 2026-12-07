@@ -1,0 +1,13 @@
+// The original 26.2 build uses stock LWJGL 3.4.1 with FreeType 2.14.1.
+// Mojang retroactively changed the recommendation for this game version.
+// Keep the compiler classpath on the verified recipe; the resulting Vivecraft jar is SHA256-gated.
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == 'org.lwjgl' && requested.name == 'lwjgl-freetype' &&
+                requested.version == '3.4.1-mojang-2.15.0.3') {
+                useVersion '3.4.1'
+            }
+        }
+    }
+}

@@ -1,0 +1,150 @@
+{
+  "reflection": [
+    {
+      "type": "ca.fxco.moreculling.config.MoreCullingConfig",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "ca.fxco.moreculling.config.option.LeavesCullingMode",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.mojang.blaze3d.textures.FilterMode",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "dev.tr7zw.entityculling.versionless.Config",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "dev.tr7zw.transition.config.TransitionConfig",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "dev.tr7zw.trender.gui.impl.client.config.LibGuiConfig",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "dev.tr7zw.trender.gui.impl.client.style.GuiStyle",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.data.fingerprint.HashedFingerprint",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true,
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions$AdvancedSettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions$DebugSettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions$NotificationSettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions$PerformanceSettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.gui.SodiumOptions$QualitySettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.render.chunk.DeferMode",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.QuadSplittingMode",
+      "allDeclaredFields": true,
+      "methods": [
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "net.raphimc.immediatelyfast.feature.core.ImmediatelyFastConfig",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "org.vivecraft.client_vr.settings.VRSettings",
+      "allDeclaredFields": true,
+      "allDeclaredConstructors": true
+    }
+  ]
+}

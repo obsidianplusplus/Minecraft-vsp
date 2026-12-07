@@ -1,0 +1,200 @@
+--- kl_app.c
++++ kl_app.c
+@@ -2826,6 +2826,12 @@
+     g_flat_keys[key] = down;
+     g_native_push(KLG_KEY, key, 0, down, 0, 0, 0);
+ }
++// Deliver committed system-keyboard text through either the GLFW or SDL input shim.
++void vsp_insert_character(unsigned int codepoint) {
++    if (!kl_app_native_windowed_ready() || codepoint < 32 || codepoint > 0x10ffff
++        || (codepoint >= 0xd800 && codepoint <= 0xdfff)) return;
++    g_native_push(KLG_CHAR, (int)codepoint, 0, 0, 0, 0, 0);
++}
+ void kl_app_native_windowed_button(int button, int down) {
+     if (down && !kl_app_native_windowed_ready()) return;
+     native_flat_button(button, down, 0);
+@@ -2857,6 +2863,22 @@
+         g_flat_y = fmax(0, fmin(g_native_h - 1, g_flat_y));
+     }
+     g_native_push(KLG_CURSOR, 0, 0, 0, 0, g_flat_x, g_flat_y);
++}
++// Main-thread menu cursor, in the same normalized space as the presented frame.
++int kl_app_native_windowed_pointer_fraction(double *x, double *y) {
++    int mode = kl_app_native_windowed_cursor_mode();
++    if (!x || !y || !kl_app_native_windowed_ready() || mode == 0x34003 || g_native_w < 1 || g_native_h < 1) return 0;
++    double px, py;
++    g_native_cursor_pos(&px, &py);
++    if (g_flat_cursor_known && mode == g_flat_last_mode &&
++        px == g_flat_observed_x && py == g_flat_observed_y) {
++        px = g_flat_x;
++        py = g_flat_y;
++    }
++    if (!isfinite(px) || !isfinite(py)) return 0;
++    *x = fmax(0, fmin(1, px / g_native_w));
++    *y = fmax(0, fmin(1, py / g_native_h));
++    return 1;
+ }
+ void kl_app_native_windowed_scroll(double y) {
+     if (kl_app_native_windowed_ready() && isfinite(y)) g_native_push(KLG_SCROLL, 0, 0, 0, 0, 0, y);
+@@ -2977,19 +2999,13 @@
+     if (native_vr()) native_argv_add(strdup("-Dklepton.vr.android=true"));
+ }
+ 
+-// The Microsoft/Mojang session (KleptonMSA.swift, Swift because URLSession is
+-// the only HTTPS stack the app has): launch.txt carries an OFFLINE profile
+-// (--username @USER@, --uuid 0..., --accessToken 0); when the stored refresh
+-// token yields a session, its values replace those in place and --userType msa
+-// (+ --xuid) are added, so online-mode servers and Realms accept the join.
+-// KL_MSA=0 keeps the offline profile. Any failure is one line and the boot
+-// goes on offline. The token is never printed (the argv dump masks it).
+-#include "kl_app.h"     // kl_msa_session_t (the struct Swift fills)
++// Java launch identity comes from the app's online or offline account flow.
++#include "kl_app.h"
+ extern int kl_msa_session(const char *tree, kl_msa_session_t *out);
+-// KleptonMSA.swift. 1 = this device may run the Minecraft guest, 0 = the
+-// ownership gate refuses. Not an env knob: KL_MSA / KL_LAUNCHER / KL_AUTOBOOT /
+-// KL_MC_PROFILES / the env file / a launcher script cannot make this return 1.
+ extern int kl_ownership_allows_launch(const char *tree);
++extern int vsp_offline_session(const char *tree, kl_msa_session_t *out, int *demo);
++extern const char *vsp_public_client_id(void);
++
+ static void native_argv_set(const char *opt, const char *val) {
+     for (int i = 0; i + 1 < g_native_argc; i++)
+         if (!strcmp(g_native_argv[i], opt)) {
+@@ -3000,38 +3016,66 @@
+     native_argv_add(strdup(opt));
+     native_argv_add(strdup(val));
+ }
+-static void native_msa_args(void) {
+-    if (!kl_env_on("KL_MSA", 1)) { printf("  [msa] offline: KL_MSA=0\n"); return; }
+-    kl_msa_session_t *s = calloc(1, sizeof *s);
+-    if (!s) return;
+-    struct timespec t0, t1;
+-    clock_gettime(CLOCK_MONOTONIC, &t0);
+-    int rc = kl_msa_session(g_target->tree, s);
+-    clock_gettime(CLOCK_MONOTONIC, &t1);
+-    double secs = (double)(t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9;
+-    if (s->summary[0]) printf("  [msa] accounts: %s\n", s->summary);
+-    if (rc == 0 && s->free_account && s->name[0] && s->uuid[0]) {
+-        // No Java Edition: offline under the account's own name (MultiMC-style).
+-        // --accessToken 0 and launch.txt's user type stay; no --userType msa,
+-        // no --xuid.
+-        native_argv_set("--username", s->name);
+-        native_argv_set("--uuid", s->uuid);
+-        printf("  [msa] offline-owned account %s (free account) — offline uuid %s [%s, %.1f s]\n",
+-               s->name, s->uuid, s->note, secs);
+-    } else if (rc == 0 && s->name[0] && s->uuid[0] && s->token[0]) {
+-        native_argv_set("--username", s->name);
+-        native_argv_set("--uuid", s->uuid);
+-        native_argv_set("--accessToken", s->token);
++static int native_has_flag(const char *option) {
++    for (int i = 1; i < g_native_argc; ++i)
++        if (!strcmp(g_native_argv[i], option)) return 1;
++    return 0;
++}
++
++// Raw developer arguments and previously staged launch files must not attach
++// an online identity or a network quick-play target to an offline launch.
++static int offline_args_allowed(int demo) {
++    const char *blocked[] = {"--quickPlayMultiplayer", "--quickPlayRealms", "--server",
++                             "--xuid", "--clientId", "--userType"};
++    int token_count = 0;
++    for (int i = 1; i < g_native_argc; ++i) {
++        const char *arg = g_native_argv[i];
++        size_t key = strcspn(arg, "=");
++        for (size_t j = 0; j < sizeof blocked / sizeof blocked[0]; ++j)
++            if (strlen(blocked[j]) == key && !strncmp(arg, blocked[j], key)) return 0;
++        if (!strncmp(arg, "--accessToken", key) && key == strlen("--accessToken")) {
++            // launch.txt includes this required field. Its normal offline value is "0".
++            if (arg[key] || ++token_count != 1 || i + 1 >= g_native_argc ||
++                strcmp(g_native_argv[i + 1], "0")) return 0;
++        }
++        if (demo && key == strlen("--quickPlaySingleplayer") && !strncmp(arg, "--quickPlaySingleplayer", key)) {
++            const char *world = arg[key] ? arg + key + 1 : (i + 1 < g_native_argc ? g_native_argv[i + 1] : "");
++            if (strcmp(world, "Demo_World")) return 0;
++        }
++    }
++    return 1;
++}
++
++static int native_msa_args(void) {
++    const char *tree = g_target->tree;
++    kl_msa_session_t identity = {0};
++    int demo = 0;
++    if (vsp_offline_session(tree, &identity, &demo)) {
++        if (!offline_args_allowed(demo)) return fail("online identity or target in a local single-player launch");
++        native_argv_set("--username", identity.name);
++        native_argv_set("--uuid", identity.uuid);
++        native_argv_set("--accessToken", "0");
++        if (demo) native_argv_add(strdup("--demo"));
++        native_argv_add(strdup("--offlineDeveloperMode"));
++        native_argv_add(strdup("--disableMultiplayer"));
++        native_argv_add(strdup("--disableChat"));
++        printf("[Minecraft-vsp] local-game %s singleplayer\n", demo ? "demo" : "owned");
++        fflush(stdout);
++        return 0;
++    }
++
++    int online = kl_msa_session(tree, &identity) == 0
++        && identity.name[0] && identity.uuid[0] && identity.token[0];
++    if (online) {
++        native_argv_set("--username", identity.name);
++        native_argv_set("--uuid", identity.uuid);
++        native_argv_set("--accessToken", identity.token);
+         native_argv_set("--userType", "msa");
+-        if (s->xuid[0]) native_argv_set("--xuid", s->xuid);
+-        printf("  [msa] session for %s (uuid %s) — expires in %.0f h [%s, %.1f s]\n",
+-               s->name, s->uuid, s->hours, s->note, secs);
+-    } else {
+-        printf("  [msa] offline: %s [%.1f s]\n", s->note[0] ? s->note : "no session", secs);
+-    }
+-    volatile char *z = (volatile char *)s;
+-    for (size_t i = 0; i < sizeof *s; i++) z[i] = 0;
+-    free(s);
++        native_argv_set("--clientId", vsp_public_client_id());
++        if (identity.xuid[0]) native_argv_set("--xuid", identity.xuid);
++    }
++    memset_s(&identity, sizeof identity, 0, sizeof identity);
++    return online ? 0 : fail("a verified Minecraft Java session is required");
+ }
+ 
+ // The themed launcher's play target (KleptonMCLauncher.swift): Swift setenv()s
+@@ -3136,7 +3180,7 @@
+         snprintf(v, sizeof v, "%d", g_native_h); native_argv_set("--height", v);
+     }
+     native_launcher_args();
+-    native_msa_args();
++    if (native_msa_args() != 0) return 1;
+     printf("  [native] classpath: %d entries under %s/root\n", entries, g_native_root);
+     printf("  [native] command line (%d args):\n", g_native_argc);
+     for (int i = 0; i < g_native_argc; i++) {
+@@ -3404,6 +3448,12 @@
+ // and does not call klmc_main.
+ static int ownership_gate_refuses(void) {
+     const char *tree = (g_target && g_target->tree && g_target->tree[0]) ? g_target->tree : "vivecraft";
++    int demo = 0;
++    if (vsp_offline_session(tree, NULL, &demo)) {
++        if (!native_has_flag("--offlineDeveloperMode") || !native_has_flag("--disableMultiplayer") ||
++            !native_has_flag("--disableChat")) return fail("local launch requires single-player mode");
++        if (demo) return native_has_flag("--demo") ? 0 : fail("trial launch requires Minecraft demo mode");
++    }
+     if (kl_ownership_allows_launch(tree)) return 0;
+     printf("[gate] refused: this device has not been unlocked by a Microsoft account that owns Minecraft: Java Edition\n");
+     fflush(NULL);
+@@ -4430,7 +4480,6 @@
+     int busy = g_guest.running || (g_guest.state == 1 && !g_guest.finished);
+     pthread_mutex_unlock(&g_guest.mu);
+     if (busy) return fail("the previous run has not ended yet");
+-    if (ownership_gate_refuses()) return 1;
+     native_repair_stdout();
+     printf("\n=== launch %d in this process (the launcher's Launch again) ===\n", kl_app_native_runs() + 1);
+     native_env_refresh();
+@@ -4440,7 +4489,7 @@
+     g_native_argv = NULL;
+     g_native_argc = 0;
+     g_native_rc = -1;
+-    if (native_build_argv() != 0) return 1;
++    if (native_build_argv() != 0 || ownership_gate_refuses()) return 1;
+     snprintf(g_status, sizeof g_status, "native guest re-armed (launch %d)", kl_app_native_runs() + 1);
+     fflush(NULL);
+     return 0;

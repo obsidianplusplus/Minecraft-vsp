@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>Minecraft</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Microsoft OAuth</string><key>CFBundleURLSchemes</key><array><string>mcvspauth</string></array></dict>
+<dict><key>CFBundleURLName</key><string>Minecraft Launcher</string><key>CFBundleURLSchemes</key><array><string>minecraft-vsp</string></array></dict></array>
+<key>MicrosoftClientID</key><string>$(MICROSOFT_CLIENT_ID)</string>
+<key>GCSupportsControllerUserInteraction</key><true/>
+<key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
+<key>NSLocalNetworkUsageDescription</key><string>用于连接你选择的局域网 Minecraft Java 版服务器。</string>
+<key>NSMicrophoneUsageDescription</key><string>当你在支持语音聊天的多人服务器上使用麦克风时，将声音发送给其他玩家。</string>
+<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+</dict></plist>
